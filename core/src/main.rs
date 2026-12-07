@@ -111,7 +111,7 @@ fn dispatch(args: &[String]) -> i32 {
                         cfg.output.address = flag(args, "--address").unwrap_or_default();
                     }
                     "poll" => {
-                        cfg.advanced.poll_ms = val.and_then(|v| v.parse().ok()).ok_or("missing ms")?.clamp(500, 60000);
+                        cfg.advanced.poll_ms = val.and_then(|v| v.parse::<u64>().ok()).ok_or("missing ms")?.clamp(500, 60000);
                     }
                     _ => return Err(format!("unknown key: {key}")),
                 }
