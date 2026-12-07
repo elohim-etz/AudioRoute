@@ -1,0 +1,14 @@
+# Build artifacts
+core/target/
+build/
+dist/
+*.zip
+
+# Built payloads (produced by scripts/build.sh / CI)
+module/bin/*/
+module/bin/audioroute
+module/bridge/bridge.dex
+
+# OS / editor noise
+.DS_Store
+*.swp

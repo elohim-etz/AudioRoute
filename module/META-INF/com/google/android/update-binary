@@ -1,0 +1,12 @@
+#!/sbin/sh
+# Magisk compatibility shim (KernelSU/APatch use their own installer and ignore this).
+OUTFD=$2
+ZIPFILE=$3
+
+mount /data 2>/dev/null
+
+[ -f /data/adb/magisk/util_functions.sh ] || { echo "! Magisk v20.4+ required"; exit 1; }
+. /data/adb/magisk/util_functions.sh
+
+install_module
+exit 0

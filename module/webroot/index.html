@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark light" />
+  <title>AudioRoute</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- Starts hidden. Only revealed if the ksu bridge is genuinely absent after retries. -->
+  <div id="bridge-error" class="banner" hidden>
+    <span>⚠</span>
+    <div><b>WebUI bridge not found.</b> Open this page from KernelSU / MMRL / WebUI-X — not a regular browser. Running in preview mode.</div>
+  </div>
+
+  <header class="top">
+    <img src="icon.svg" alt="" class="logo" />
+    <div class="titles">
+      <h1>AudioRoute</h1>
+      <p>Universal audio source switcher</p>
+    </div>
+    <label class="switch" title="Master guard">
+      <input type="checkbox" id="master" />
+      <span class="track"><span class="knob"></span></span>
+    </label>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="row between">
+        <h2>Live status</h2>
+        <button class="ghost" id="btn-refresh" title="Refresh">⟳</button>
+      </div>
+      <div class="pills">
+        <span class="pill" id="daemon-pill">daemon: …</span>
+        <span class="pill" id="phone-state">state: …</span>
+        <span class="pill" id="version-pill">v…</span>
+      </div>
+      <h3>Connected outputs</h3>
+      <div class="chips" id="out-chips"><span class="chip muted">…</span></div>
+      <h3>Connected inputs</h3>
+      <div class="chips" id="in-chips"><span class="chip muted">…</span></div>
+    </section>
+
+    <section class="card">
+      <h2>🔊 Output source</h2>
+      <p class="hint">Where playback goes — regardless of what's plugged in.</p>
+      <div class="segmented" id="output-seg">
+        <button data-mode="auto">Auto</button>
+        <button data-mode="speaker">Speaker</button>
+        <button data-mode="earpiece">Earpiece</button>
+        <button data-mode="wired">Wired</button>
+        <button data-mode="bt">Bluetooth</button>
+        <button data-mode="usb">USB</button>
+      </div>
+      <p class="hint" id="output-hint"></p>
+    </section>
+
+    <section class="card">
+      <h2>🎙 Input source</h2>
+      <p class="hint">Which mic apps record from — keep the internal mic with headphones on.</p>
+      <div class="segmented" id="input-seg">
+        <button data-mode="auto">Auto</button>
+        <button data-mode="internal">Internal mic</button>
+        <button data-mode="wired">Wired mic</button>
+        <button data-mode="bt">BT mic</button>
+        <button data-mode="usb">USB mic</button>
+      </div>
+      <p class="hint" id="input-hint"></p>
+    </section>
+
+    <section class="card">
+      <h2>🛡 Guards</h2>
+      <div class="toggle-row">
+        <div><b>Block accessory microphones</b><small>Never let wired/USB/BT mics take over</small></div>
+        <label class="switch"><input type="checkbox" id="block-mic" /><span class="track"><span class="knob"></span></span></label>
+      </div>
+      <div class="toggle-row">
+        <div><b>Block accessory outputs</b><small>Plugging in headphones won't steal playback</small></div>
+        <label class="switch"><input type="checkbox" id="block-output" /><span class="track"><span class="knob"></span></span></label>
+      </div>
+      <div class="toggle-row">
+        <div><b>Apply output to calls too</b><small>Also route the phone-call strategy (VoIP may vary)</small></div>
+        <label class="switch"><input type="checkbox" id="calls" /><span class="track"><span class="knob"></span></span></label>
+      </div>
+    </section>
+
+    <details class="card">
+      <summary>⚙ Advanced — force-use matrix</summary>
+      <p class="hint">Raw <code>AudioSystem.setForceUse</code> overrides. Leave at “None” unless you know you need them.</p>
+      <div class="force-grid" id="force-grid"><!-- selects injected by app.js --></div>
+      <div class="row">
+        <button class="primary" id="btn-forces">Apply forces</button>
+        <button class="ghost" id="btn-forces-reset">Clear forces</button>
+      </div>
+      <div class="toggle-row">
+        <div><b>Watcher interval (ms)</b><small>500–60000 · lower = snappier, higher = lighter</small></div>
+        <input type="number" id="poll" min="500" max="60000" step="500" />
+      </div>
+    </details>
+
+    <details class="card">
+      <summary>🧪 Diagnostics</summary>
+      <div class="row">
+        <button class="ghost" id="btn-log">Refresh log</button>
+        <button class="ghost" id="btn-copy-log">Copy log</button>
+        <button class="ghost" id="btn-presets">Routing dump</button>
+      </div>
+      <pre id="log" class="log">tap “Refresh log”…</pre>
+    </details>
+  </main>
+
+  <footer class="bottom">
+    <button class="primary" id="btn-apply">Re-apply</button>
+    <button class="danger" id="btn-reset">Reset all</button>
+    <button class="ghost" id="btn-daemon">Start guard</button>
+  </footer>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="js/app.js"></script>
+</body>
+</html>
