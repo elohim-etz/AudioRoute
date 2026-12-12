@@ -86,15 +86,30 @@ details[open] summary { margin-bottom: 10px; }
 .toggle-row b { font-size: 14px; display: block; }
 .toggle-row small { color: var(--subtext); font-size: 12px; }
 
-.switch { position: relative; display: inline-block; flex-shrink: 0; }
+.switch {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 48px;
+  height: 28px;
+}
 .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
 .switch .track {
-  display: block; width: 48px; height: 28px; border-radius: 999px;
-  background: var(--surface1); transition: background .18s ease;
+  display: block;
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--surface1);
+  transition: background .18s ease;
 }
 .switch .knob {
-  display: block; width: 22px; height: 22px; border-radius: 50%;
-  background: var(--text); margin: 3px; transition: transform .18s ease, background .18s;
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--text);
+  margin: 3px;
+  transition: transform .18s ease, background .18s;
 }
 .switch input:checked + .track { background: var(--blue); }
 .switch input:checked + .track .knob { transform: translateX(20px); background: var(--crust); }
