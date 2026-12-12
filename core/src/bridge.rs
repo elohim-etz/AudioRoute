@@ -172,14 +172,20 @@ pub fn snapshot() -> Snapshot {
 pub fn parse_dump(dump: &str) -> Snapshot {
     let mut s = Snapshot::default();
     let mut hasher = DefaultHasher::new();
-    let mut section = 0u8; // 0 none, 1 outputs, 2 inputs
+    let mut section = 0u8; // 0=none, 1=outputs, 2=inputs
+
+    // Device types that are never useful to show in the UI
+    const SKIP: &[i32] = &[0, 5, 6, 9, 10, 13, 14, 16, 17, 18, 20, 21, 23, 25, 28, 29];
 
     for line in dump.lines() {
         let t = line.trim();
+
         if t.starts_with("Phone state:") {
             s.phone_state = t.trim_start_matches("Phone state:").trim().to_string();
             t.hash(&mut hasher);
-        } else if t.starts_with("Force use for") {
+            continue;
+        }
+        if t.starts_with("Force use for") {
             if let Some((k, v)) = t.split_once(':') {
                 let key = k.trim_start_matches("Force use for").trim().to_string();
                 if let Ok(n) = v.trim().parse::<i32>() {
@@ -187,16 +193,27 @@ pub fn parse_dump(dump: &str) -> Snapshot {
                 }
             }
             t.hash(&mut hasher);
-        } else if t.starts_with("Available output devices") {
+            continue;
+        }
+        if t.starts_with("Available output devices") {
             section = 1;
             t.hash(&mut hasher);
-        } else if t.starts_with("Available input devices") {
+            continue;
+        }
+        if t.starts_with("Available input devices") {
             section = 2;
             t.hash(&mut hasher);
-        } else {
-            if section != 0 && !line.starts_with(' ') && !line.starts_with('\t') && !t.is_empty() {
-                section = 0;
-            }
+            continue;
+        }
+
+        // End of device section: non-indented, non-empty line that isn't a header
+        if section != 0 && !line.starts_with(' ') && !line.starts_with('\t') && !t.is_empty() {
+            section = 0;
+            continue;
+        }
+
+        // Only capture device entries INSIDE the available-devices sections
+        if (section == 1 || section == 2) && t.contains("{AUDIO_DEVICE_") {
             if let Some(pos) = t.find("{AUDIO_DEVICE_") {
                 let rest = &t[pos + 1..];
                 let name: String = rest.chars().take_while(|c| *c != ',' && *c != '}').collect();
@@ -204,16 +221,16 @@ pub fn parse_dump(dump: &str) -> Snapshot {
                     .find("@:")
                     .map(|i| rest[i + 2..].chars().take_while(|c| *c != '}').collect::<String>())
                     .unwrap_or_default();
-                let dev = Dev { name: name.clone(), dev_type: dev_type(&name), address };
-                if section == 1 {
-                    s.outputs.push(dev);
-                } else if section == 2 {
-                    s.inputs.push(dev);
+                let dt = dev_type(&name);
+                if !SKIP.contains(&dt) {
+                    let dev = Dev { name: name.clone(), dev_type: dt, address };
+                    if section == 1 { s.outputs.push(dev); }
+                    else { s.inputs.push(dev); }
                 }
-                t.hash(&mut hasher); // also catches device-role/preferred sections
-            } else if t.contains("Preferred") || t.contains("device role") || t.contains("Device role") {
-                t.hash(&mut hasher);
             }
+            t.hash(&mut hasher);
+        } else if t.contains("Preferred") || t.contains("device role") || t.contains("Device role") {
+            t.hash(&mut hasher);
         }
     }
     s.fingerprint = hasher.finish();
