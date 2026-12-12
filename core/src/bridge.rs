@@ -173,6 +173,7 @@ pub fn parse_dump(dump: &str) -> Snapshot {
     let mut s = Snapshot::default();
     let mut hasher = DefaultHasher::new();
     let mut section = 0u8; // 0=none, 1=outputs, 2=inputs
+    let mut remaining = 0usize; // device entries left in the current section
 
     // Device types that are never useful to show in the UI
     const SKIP: &[i32] = &[0, 5, 6, 9, 10, 13, 14, 16, 17, 18, 20, 21, 23, 25, 28, 29];
@@ -195,13 +196,13 @@ pub fn parse_dump(dump: &str) -> Snapshot {
             t.hash(&mut hasher);
             continue;
         }
-        if t.starts_with("Available output devices") {
-            section = 1;
-            t.hash(&mut hasher);
-            continue;
-        }
-        if t.starts_with("Available input devices") {
-            section = 2;
+        if t.starts_with("Available output devices") || t.starts_with("Available input devices") {
+            section = if t.starts_with("Available output devices") { 1 } else { 2 };
+            remaining = t
+                .rsplit('(')
+                .next()
+                .and_then(|p| p.trim_end_matches(')').trim().parse::<usize>().ok())
+                .unwrap_or(0);
             t.hash(&mut hasher);
             continue;
         }
@@ -212,8 +213,14 @@ pub fn parse_dump(dump: &str) -> Snapshot {
             continue;
         }
 
-        // Only capture device entries INSIDE the available-devices sections
-        if (section == 1 || section == 2) && t.contains("{AUDIO_DEVICE_") {
+        // Only capture the declared number of entries per section; OEM dumps
+        // indent later sections too, so indentation alone cannot end a section.
+        if section != 0 && t.contains("{AUDIO_DEVICE_") {
+            if remaining == 0 {
+                section = 0;
+                continue;
+            }
+            remaining -= 1;
             if let Some(pos) = t.find("{AUDIO_DEVICE_") {
                 let rest = &t[pos + 1..];
                 let name: String = rest.chars().take_while(|c| *c != ',' && *c != '}').collect();
@@ -222,13 +229,15 @@ pub fn parse_dump(dump: &str) -> Snapshot {
                     .map(|i| rest[i + 2..].chars().take_while(|c| *c != '}').collect::<String>())
                     .unwrap_or_default();
                 let dt = dev_type(&name);
-                if !SKIP.contains(&dt) {
-                    let dev = Dev { name: name.clone(), dev_type: dt, address };
-                    if section == 1 { s.outputs.push(dev); }
-                    else { s.inputs.push(dev); }
+                let bucket = if section == 1 { &mut s.outputs } else { &mut s.inputs };
+                if !SKIP.contains(&dt) && !bucket.iter().any(|d| d.name == name && d.address == address) {
+                    bucket.push(Dev { name, dev_type: dt, address });
                 }
             }
             t.hash(&mut hasher);
+            if remaining == 0 {
+                section = 0;
+            }
         } else if t.contains("Preferred") || t.contains("device role") || t.contains("Device role") {
             t.hash(&mut hasher);
         }

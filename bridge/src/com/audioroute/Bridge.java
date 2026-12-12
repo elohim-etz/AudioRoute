@@ -37,7 +37,8 @@ public final class Bridge {
             else throw new IllegalArgumentException("unknown command: " + cmd);
         } catch (Throwable t) {
             ok = false;
-            error = t.getClass().getSimpleName() + ": " + t.getMessage();
+            Throwable c = (t instanceof InvocationTargetException && t.getCause() != null) ? t.getCause() : t;
+            error = c.getClass().getSimpleName() + ": " + c.getMessage();
         }
         StringBuilder j = new StringBuilder();
         j.append("{\"ok\":").append(ok);
@@ -228,67 +229,28 @@ public final class Bridge {
         return out;
     }
 
-    static boolean selected(String name, boolean includeCalls) {
-        String n = name.toUpperCase();
-        if (n.contains("MEDIA") || n.contains("SONIFICATION") || n.contains("ACCESSIBILITY")
-                || n.contains("REROUTING") || n.contains("DTMF")) return true;
-        return includeCalls && n.contains("PHONE");
-    }
-
     static void cmdOutput(String[] a) throws Exception {
-        int type = Integer.parseInt(a[1]);
-        String addr = a[2];
         boolean calls = a[3].equals("1");
-        List<Object> blocks = parseCsv(ROLE_OUTPUT, a[4]);
-        int fallback = Integer.parseInt(a[5]);
-        Object dev = type > 0 ? ada(ROLE_OUTPUT, type, addr) : null;
-
-        // ── ALWAYS apply setForceUse
-        int forceCfg = fallback;
-        if (type == 0 && !blocks.isEmpty()) forceCfg = 1; // block-only → force speaker
-        asCls.getMethod("setForceUse", int.class, int.class).invoke(null, 1, forceCfg);
-        step("setForceUse(FOR_MEDIA," + forceCfg + ")");
+        boolean blockOnly = a.length > 4 && !a[4].equals("-") && !a[4].isEmpty();
+        int forceCfg = Integer.parseInt(a[5]);
+        if (forceCfg == 0 && blockOnly) forceCfg = 1; // block accessories -> stay on speaker
+        tryRouting("setForceUse", new int[]{1, forceCfg}, null, null, null, "output");
         if (calls) {
-            int ccfg = forceCfg == 1 ? 1 : (forceCfg == 3 ? 3 : 0);
-            asCls.getMethod("setForceUse", int.class, int.class).invoke(null, 0, ccfg);
-            step("setForceUse(FOR_COMMUNICATION," + ccfg + ")");
-        }
-
-        List<Strategy> strats = strategies();
-        for (Strategy s : strats) {
-            if (!selected(s.name, calls)) continue;
-            String tag = s.name + "[" + s.id + "]";
-            if (dev != null) {
-                tryRouting("removePreferredDevicesForStrategy", new int[]{s.id}, null, null, null, tag);
-                boolean d = tryRouting("setPreferredDevicesForStrategy", new int[]{s.id}, one(dev), null, null, tag);
-                if (!d) d = tryRouting("setDevicesRoleForStrategy", new int[]{s.id, DEVICE_ROLE_PREFERRED}, one(dev), null, null, tag);
-                if (!d && s.obj != null) d = tryRouting("setPreferredDeviceForStrategy", new int[0], null, dev, s.obj, tag);
-            }
-            if (!blocks.isEmpty()) {
-                boolean b = tryRouting("setDevicesRoleForStrategy", new int[]{s.id, DEVICE_ROLE_DISABLED}, blocks, null, null, tag);
-                if (!b) {
-                    for (Object blk : blocks)
-                        b |= tryRouting("setDeviceAsNonDefaultForStrategy", new int[]{s.id}, null, blk, null, tag);
-                }
-            }
+            int ccfg = forceCfg == 1 ? 1 : 0;
+            tryRouting("setForceUse", new int[]{0, ccfg}, null, null, null, "output");
         }
     }
 
     static void cmdOutputReset(String[] a) throws Exception {
-        List<Object> blocks = parseCsv(ROLE_OUTPUT, a.length > 1 ? a[1] : "-");
+        // Clear preferred/disabled roles possibly left by older module versions.
         for (Strategy s : strategies()) {
             String tag = s.name + "[" + s.id + "]";
             tryRouting("removePreferredDevicesForStrategy", new int[]{s.id}, null, null, null, tag);
             tryRouting("clearDevicesRoleForStrategy", new int[]{s.id, DEVICE_ROLE_PREFERRED}, null, null, null, tag);
             tryRouting("clearDevicesRoleForStrategy", new int[]{s.id, DEVICE_ROLE_DISABLED}, null, null, null, tag);
-            if (s.obj != null) tryRouting("removePreferredDeviceForStrategy", new int[0], null, null, s.obj, tag);
-            for (Object blk : blocks)
-                tryRouting("removeDeviceAsNonDefaultForStrategy", new int[]{s.id}, null, blk, null, tag);
         }
-        // Always reset force-use
-        asCls.getMethod("setForceUse", int.class, int.class).invoke(null, 1, 0);
-        asCls.getMethod("setForceUse", int.class, int.class).invoke(null, 0, 0);
-        step("force-use media/communication reset to NONE");
+        tryRouting("setForceUse", new int[]{1, 0}, null, null, null, "output-reset");
+        tryRouting("setForceUse", new int[]{0, 0}, null, null, null, "output-reset");
     }
 
     static void cmdForce(String[] a) throws Exception {
