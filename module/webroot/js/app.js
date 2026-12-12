@@ -18,14 +18,6 @@ const FORCE_CONFIGS = [
   [0, "None"], [1, "Speaker"], [2, "Headphones"], [3, "BT SCO"], [4, "BT A2DP"],
   [5, "Wired accessory"], [10, "No BT A2DP"], [11, "System enforced"],
 ];
-const TYPE_LABELS = {
-  1: "Earpiece", 2: "Speaker", 3: "Wired headset", 4: "Wired headphones",
-  5: "Line", 7: "BT SCO", 8: "BT A2DP", 9: "HDMI", 10: "HDMI ARC", 11: "USB device",
-  12: "USB accessory", 13: "Dock", 15: "Built-in mic", 16: "FM tuner",
-  18: "Telephony", 20: "IP", 21: "Bus", 22: "USB headset", 23: "Hearing aid",
-  24: "Safe speaker", 25: "Remote submix", 26: "BLE headset", 27: "BLE speaker",
-  28: "Echo ref", 29: "BLE broadcast",
-};
 
 /* ---------- bridge ---------- */
 
@@ -96,34 +88,6 @@ function mockExec(cmd) {
 
 /* ---------- rendering ---------- */
 
-function label(d) {
-  return TYPE_LABELS[d.type] || d.name.replace(/^AUDIO_DEVICE_(OUT|IN)_/, "").replace(/_/g, " ").toLowerCase();
-}
-
-const USEFUL_TYPES = new Set([1, 2, 3, 4, 7, 8, 11, 12, 15, 22, 24, 26, 27]);
-
-function renderChips(el, devs, activeType) {
-  el.innerHTML = "";
-  const useful = (devs || []).filter((d) => USEFUL_TYPES.has(d.type));
-  if (!useful.length) {
-    el.innerHTML = '<span class="chip muted">none</span>';
-    return;
-  }
-  for (const d of useful) {
-    const c = document.createElement("span");
-    c.className = "chip" + (d.type === activeType ? " active" : "");
-    c.textContent = label(d) + (d.address ? ` · ${d.address}` : "");
-    el.appendChild(c);
-  }
-}
-
-function modeActiveType(mode, input) {
-  const m = input
-    ? { internal: 15, wired: 3, bt: 7, usb: 22 }
-    : { speaker: 2, earpiece: 1, wired: 3, bt: 8, usb: 22 };
-  return m[mode];
-}
-
 function render(s) {
   lastStatus = s;
   const cfg = s.config;
@@ -142,9 +106,6 @@ function render(s) {
   $("#phone-state").textContent = (s.live.phone_state || "?").replace("AUDIO_MODE_", "").toLowerCase();
   $("#version-pill").textContent = "v" + s.version;
   $("#btn-daemon").textContent = s.daemon.running ? "Stop guard" : "Start guard";
-
-  renderChips($("#out-chips"), s.live.outputs, modeActiveType(cfg.output.mode, false));
-  renderChips($("#in-chips"), s.live.inputs, modeActiveType(cfg.input.mode, true));
 
   $("#output-hint").textContent = cfg.output.mode === "auto"
     ? "System decides (stock behaviour)."
