@@ -100,13 +100,16 @@ function label(d) {
   return TYPE_LABELS[d.type] || d.name.replace(/^AUDIO_DEVICE_(OUT|IN)_/, "").replace(/_/g, " ").toLowerCase();
 }
 
+const USEFUL_TYPES = new Set([1, 2, 3, 4, 7, 8, 11, 12, 15, 22, 24, 26, 27]);
+
 function renderChips(el, devs, activeType) {
   el.innerHTML = "";
-  if (!devs || !devs.length) {
+  const useful = (devs || []).filter((d) => USEFUL_TYPES.has(d.type));
+  if (!useful.length) {
     el.innerHTML = '<span class="chip muted">none</span>';
     return;
   }
-  for (const d of devs) {
+  for (const d of useful) {
     const c = document.createElement("span");
     c.className = "chip" + (d.type === activeType ? " active" : "");
     c.textContent = label(d) + (d.address ? ` · ${d.address}` : "");
