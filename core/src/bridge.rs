@@ -201,7 +201,7 @@ pub fn parse_dump(dump: &str) -> Snapshot {
             remaining = t
                 .rsplit('(')
                 .next()
-                .and_then(|p| p.trim_end_matches(')').trim().parse::<usize>().ok())
+                .and_then(|p| p.trim_end_matches(':').trim_end_matches(')').trim().parse::<usize>().ok())
                 .unwrap_or(0);
             t.hash(&mut hasher);
             continue;
