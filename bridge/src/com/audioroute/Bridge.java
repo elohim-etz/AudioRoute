@@ -243,8 +243,18 @@ public final class Bridge {
         int fallback = Integer.parseInt(a[5]);
         Object dev = type > 0 ? ada(ROLE_OUTPUT, type, addr) : null;
 
+        // ── ALWAYS apply setForceUse
+        int forceCfg = fallback;
+        if (type == 0 && !blocks.isEmpty()) forceCfg = 1; // block-only → force speaker
+        asCls.getMethod("setForceUse", int.class, int.class).invoke(null, 1, forceCfg);
+        step("setForceUse(FOR_MEDIA," + forceCfg + ")");
+        if (calls) {
+            int ccfg = forceCfg == 1 ? 1 : (forceCfg == 3 ? 3 : 0);
+            asCls.getMethod("setForceUse", int.class, int.class).invoke(null, 0, ccfg);
+            step("setForceUse(FOR_COMMUNICATION," + ccfg + ")");
+        }
+
         List<Strategy> strats = strategies();
-        boolean anySet = false, anyBlock = false;
         for (Strategy s : strats) {
             if (!selected(s.name, calls)) continue;
             String tag = s.name + "[" + s.id + "]";
@@ -253,7 +263,6 @@ public final class Bridge {
                 boolean d = tryRouting("setPreferredDevicesForStrategy", new int[]{s.id}, one(dev), null, null, tag);
                 if (!d) d = tryRouting("setDevicesRoleForStrategy", new int[]{s.id, DEVICE_ROLE_PREFERRED}, one(dev), null, null, tag);
                 if (!d && s.obj != null) d = tryRouting("setPreferredDeviceForStrategy", new int[0], null, dev, s.obj, tag);
-                anySet |= d;
             }
             if (!blocks.isEmpty()) {
                 boolean b = tryRouting("setDevicesRoleForStrategy", new int[]{s.id, DEVICE_ROLE_DISABLED}, blocks, null, null, tag);
@@ -261,18 +270,6 @@ public final class Bridge {
                     for (Object blk : blocks)
                         b |= tryRouting("setDeviceAsNonDefaultForStrategy", new int[]{s.id}, null, blk, null, tag);
                 }
-                anyBlock |= b;
-            }
-        }
-        if (strats.isEmpty() || ((dev != null && !anySet) || (!blocks.isEmpty() && !anyBlock))) {
-            // Legacy fallback: AudioSystem.setForceUse (works Android 9+)
-            int cfg = dev != null ? fallback : (!blocks.isEmpty() ? 1 : 0);
-            asCls.getMethod("setForceUse", int.class, int.class).invoke(null, 1, cfg); // FOR_MEDIA
-            step("fallback setForceUse(FOR_MEDIA," + cfg + ")");
-            if (calls) {
-                int ccfg = cfg == 1 ? 1 : 0;
-                asCls.getMethod("setForceUse", int.class, int.class).invoke(null, 0, ccfg); // FOR_COMMUNICATION
-                step("fallback setForceUse(FOR_COMMUNICATION," + ccfg + ")");
             }
         }
     }
@@ -288,6 +285,7 @@ public final class Bridge {
             for (Object blk : blocks)
                 tryRouting("removeDeviceAsNonDefaultForStrategy", new int[]{s.id}, null, blk, null, tag);
         }
+        // Always reset force-use
         asCls.getMethod("setForceUse", int.class, int.class).invoke(null, 1, 0);
         asCls.getMethod("setForceUse", int.class, int.class).invoke(null, 0, 0);
         step("force-use media/communication reset to NONE");
